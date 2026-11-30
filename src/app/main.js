@@ -94,7 +94,8 @@ async function startIDE() {
   $('#bLogout').onclick = async () => { await flushSaves(); await store.signOut(); location.reload(); };
 
   guard = new Guard({
-    enabled: !(p.role === 'teacher' || p.can_paste),
+    // paste lock is off for everyone; set PASTE_LOCK: true in config.js to turn it back on
+    enabled: !!(window.MATLAB_WEB_CONFIG || {}).PASTE_LOCK && !(p.role === 'teacher' || p.can_paste),
     sources: () => [...[...state.files.values()].map(f => f.data), ...state.courseFiles.values(), ...state.history],
     statsOf: () => { const f = state.active && state.files.get(state.active); return f ? (f.stats ||= emptyStats()) : null; },
     onChange: () => { if (state.active) scheduleSave(state.active); },
