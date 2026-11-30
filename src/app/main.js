@@ -664,4 +664,21 @@ function promptFa(t, def = '', type = 'text') {
   return modal(`<label>${esc(t)}<input id="mIn" type="${type}" dir="ltr" value="${esc(def)}"></label>`, [['تأیید', () => $('#mIn').value], ['انصراف', () => null]], '#mIn');
 }
 
+// ---------------- updates ----------------
+// Tabs left open for days keep running old code; reload once a newer version is published.
+const BUILD = (document.querySelector('script[src*="dist/app.js"]')?.getAttribute('src').match(/[?&]v=(\w+)/) || [])[1];
+async function checkForUpdate() {
+  if (!BUILD) return;
+  try {
+    const html = await (await fetch('index.html', { cache: 'no-store' })).text();
+    const latest = (html.match(/dist\/app\.js\?v=(\w+)/) || [])[1];
+    if (!latest || latest === BUILD || state.busy || state.pendingInput) return;
+    await flushSaves();
+    if ([...state.files.values()].some(f => !f.saved)) return; // try again later
+    location.reload();
+  } catch (e) { /* offline: try again later */ }
+}
+setInterval(checkForUpdate, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(); });
+
 boot();
