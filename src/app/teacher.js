@@ -38,7 +38,28 @@ async function boot() {
   $('#asSearch').oninput = renderAssignList;
   $('#bZipAll').onclick = zipAll;
   $('#cfUpload').onclick = uploadCourseFiles;
-  await Promise.all([loadStudents(), loadCourse()]);
+  $('#tLock').onclick = togglePasteLock;
+  await Promise.all([loadStudents(), loadCourse(), loadPasteLock()]);
+}
+
+// ---------------- paste lock switch ----------------
+let pasteLock = false;
+function renderLock() {
+  const b = $('#tLock');
+  b.textContent = `قفل کپی/پیست: ${pasteLock ? 'روشن' : 'خاموش'}`;
+  b.classList.toggle('on', pasteLock);
+  b.title = pasteLock ? 'دانشجوها نمی‌توانند متن بیرون سایت را پیست کنند. برای خاموش کردن بزنید.' : 'دانشجوها آزادانه پیست می‌کنند. برای روشن کردن قفل بزنید.';
+}
+async function loadPasteLock() {
+  try { pasteLock = (await store.getSetting('paste_lock')) === true; $('#tLock').disabled = false; } catch (e) { $('#tLock').title = 'خطا: ' + e.message; }
+  renderLock();
+}
+async function togglePasteLock() {
+  const next = !pasteLock;
+  if (!(await confirmFa(next ? 'قفل کپی/پیست برای همه دانشجوها روشن شود؟ (حداکثر تا یک دقیقه روی صفحه دانشجوها اعمال می‌شود.)' : 'قفل کپی/پیست برای همه دانشجوها خاموش شود؟'))) return;
+  const b = $('#tLock'); b.disabled = true;
+  try { await store.setSetting('paste_lock', next); pasteLock = next; } catch (e) { await alertFa('تغییر انجام نشد: ' + e.message); }
+  b.disabled = false; renderLock();
 }
 
 function showView(v) {

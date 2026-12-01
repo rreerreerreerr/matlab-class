@@ -85,6 +85,16 @@ class SupabaseStore {
     if (error) return [];
     return data.map(n => ({ id: n.id, body: n.body, created_at: n.created_at, fileName: n.files.name }));
   }
+  // ---- class-wide settings (e.g. paste_lock), set by the teacher ----
+  async getSetting(key) {
+    const { data, error } = await this.sb.from('settings').select('value').eq('key', key).maybeSingle();
+    if (error) throw error;
+    return data ? data.value : null;
+  }
+  async setSetting(key, value) {
+    const { error } = await this.sb.from('settings').upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+    if (error) throw error;
+  }
   // ---- course files (shared, read-only for students) ----
   async listCourseFiles() {
     const { data, error } = await this.sb.from('course_files').select('name,content,is_binary,size,description,updated_at').order('name');
@@ -129,6 +139,7 @@ class SupabaseStore {
 }
 
 class LocalStore {
+  async getSetting(key) { try { return JSON.parse(localStorage.getItem('mw_setting_' + key)); } catch (e) { return null; } }
   constructor() { this.mode = 'local'; this.key = 'mw_local_v1'; }
   load() { try { return JSON.parse(localStorage.getItem(this.key)) || { files: {}, user: null }; } catch (e) { return { files: {}, user: null }; } }
   persist(st) { try { localStorage.setItem(this.key, JSON.stringify(st)); } catch (e) { /* quota */ } }
@@ -176,6 +187,8 @@ class MockTeacherStore {
   async addNote(fileId, body) { this.notes.push({ id: 'n' + Math.random(), file_id: fileId, body, created_at: new Date().toISOString() }); }
   async deleteNote(id) { this.notes = this.notes.filter(n => n.id !== id); }
   async resetPassword() {}
+  async getSetting(key) { try { return JSON.parse(localStorage.getItem('mw_setting_' + key)); } catch (e) { return null; } }
+  async setSetting(key, value) { localStorage.setItem('mw_setting_' + key, JSON.stringify(value)); }
   async listCourseFiles() { return this.course; }
   async saveCourseFile(name, data, description) { this.course = this.course.filter(c => c.name !== name).concat([{ name, data, description, updated_at: new Date().toISOString() }]); }
   async deleteCourseFile(name) { this.course = this.course.filter(c => c.name !== name); }

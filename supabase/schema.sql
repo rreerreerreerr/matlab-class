@@ -128,6 +128,17 @@ drop policy if exists "course files: teacher write" on public.course_files;
 create policy "course files: teacher write" on public.course_files
   for all using (public.is_teacher()) with check (public.is_teacher());
 
+-- ---------- class-wide settings changed from the teacher panel (e.g. paste_lock)
+create table if not exists public.settings (
+  key        text primary key,
+  value      jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.settings enable row level security;
+create policy "settings: read" on public.settings for select using (auth.uid() is not null);
+create policy "settings: teacher write" on public.settings for all using (public.is_teacher()) with check (public.is_teacher());
+insert into public.settings (key, value) values ('paste_lock', 'false') on conflict (key) do nothing;
+
 -- ---------- teacher overview of students ----------
 create or replace view public.student_overview with (security_invoker = true) as
   select p.id, p.full_name, p.student_id, p.created_at,

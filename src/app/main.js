@@ -94,8 +94,7 @@ async function startIDE() {
   $('#bLogout').onclick = async () => { await flushSaves(); await store.signOut(); location.reload(); };
 
   guard = new Guard({
-    // paste lock is off for everyone; set PASTE_LOCK: true in config.js to turn it back on
-    enabled: !!(window.MATLAB_WEB_CONFIG || {}).PASTE_LOCK && !(p.role === 'teacher' || p.can_paste),
+    enabled: false, // set by refreshPasteLock() from the teacher's switch
     sources: () => [...[...state.files.values()].map(f => f.data), ...state.courseFiles.values(), ...state.history],
     statsOf: () => { const f = state.active && state.files.get(state.active); return f ? (f.stats ||= emptyStats()) : null; },
     onChange: () => { if (state.active) scheduleSave(state.active); },
@@ -114,6 +113,8 @@ async function startIDE() {
     saveFigure: async (id, name) => { const bytes = await figs.toPngBytes(id); setFile(inCwd(name), bytes, true); },
     busy: (b) => setBusy(b),
   });
+  await refreshPasteLock();
+  setInterval(refreshPasteLock, 60 * 1000);
   setupEditor();
   setupCommandWindow();
   setupToolstrip();
@@ -663,6 +664,16 @@ function confirmFa(t) { return modal(`<p>${esc(t)}</p>`, [['بله', () => true]
 function promptFa(t, def = '', type = 'text') {
   return modal(`<label>${esc(t)}<input id="mIn" type="${type}" dir="ltr" value="${esc(def)}"></label>`, [['تأیید', () => $('#mIn').value], ['انصراف', () => null]], '#mIn');
 }
+
+// ---------------- paste lock ----------------
+// The teacher turns it on or off for the whole class; the teacher and exempt students are never locked.
+async function refreshPasteLock() {
+  const p = state.profile || {};
+  let on = false;
+  try { on = (await store.getSetting('paste_lock')) === true; } catch (e) { on = guard.enabled; } // offline: keep current state
+  guard.enabled = on && !(p.role === 'teacher' || p.can_paste);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && guard) refreshPasteLock(); });
 
 // ---------------- updates ----------------
 // Tabs left open for days keep running old code; reload once a newer version is published.
